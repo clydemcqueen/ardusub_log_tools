@@ -19,6 +19,7 @@ from ardusub_log_tools import (
     BIN_merge,
     BIN_param,
     BIN_plot_local,
+    BIN_plot_surftrak,
     BIN_plot_transect,
     BIN_timeline,
     map_maker,
@@ -584,6 +585,157 @@ class TestTools:
         ok, problems = BIN_plot_transect.check_surftrak_targets({"TRNS": unset_trns}, "unset")
         assert ok is False
         assert len(problems) == 1
+
+    def test_bin_plot_surftrak(self, tmp_path):
+        import pandas as pd
+
+        # Test against real BIN fixture (no TRNS, no SURFTRAK mode, unhealthy sonar)
+        reader = FileReader("testing/small2.BIN", BIN_plot_surftrak.WANTED_TYPES)
+        dfs = BIN_plot_surftrak.load_data(reader)
+        pdf_out = str(tmp_path / "small2_surftrak.pdf")
+        csv_out = str(tmp_path / "small2_surftrak.csv")
+        stats = BIN_plot_surftrak.plot_surftrak(dfs, pdf_out, csv_out, False, reader_name="small2.BIN")
+        assert (tmp_path / "small2_surftrak.pdf").is_file()
+        assert (tmp_path / "small2_surftrak.csv").is_file()
+        assert stats["surftrak_duration_s"] == 0.0
+        df_csv = pd.read_csv(csv_out)
+        assert "SurftrakDepthM" in df_csv.columns
+        assert df_csv["SurftrakDepthM"].iloc[0] == pytest.approx(-0.50)
+
+        # Synthetic SURFTRAK dive: above SURFTRAK_DEPTH, unclamped tracking, ceiling-clamped, then exit to STABILIZE
+        synth_dfs = {
+            "CTUN": pd.DataFrame(
+                [
+                    # t=0.0: SURFTRAK above SURFTRAK_DEPTH (-0.50 m), no target
+                    {
+                        "TimeUS": 1_000_000,
+                        "ThI": 0.5,
+                        "ThO": 0.45,
+                        "ThH": 0.5,
+                        "DAlt": -0.30,
+                        "Alt": -0.30,
+                        "BAlt": -0.30,
+                        "DSAlt": -0.01,
+                        "SAlt": 1.20,
+                        "TAlt": -1.50,
+                        "DCRt": 0,
+                        "CRt": 0,
+                    },
+                    # t=0.1: SURFTRAK unclamped active, target=1.0, SAlt=1.05, EstAGL=1.00
+                    {
+                        "TimeUS": 1_100_000,
+                        "ThI": 0.5,
+                        "ThO": 0.42,
+                        "ThH": 0.5,
+                        "DAlt": -1.20,
+                        "Alt": -1.20,
+                        "BAlt": -1.20,
+                        "DSAlt": 1.00,
+                        "SAlt": 1.05,
+                        "TAlt": -2.20,
+                        "DCRt": -5,
+                        "CRt": -4,
+                    },
+                    # t=0.2: SURFTRAK unclamped active, low quality sonar (should be excluded from healthy SAlt)
+                    {
+                        "TimeUS": 1_200_000,
+                        "ThI": 0.5,
+                        "ThO": 0.42,
+                        "ThH": 0.5,
+                        "DAlt": -1.20,
+                        "Alt": -1.20,
+                        "BAlt": -1.20,
+                        "DSAlt": 1.00,
+                        "SAlt": 25.0,
+                        "TAlt": -2.20,
+                        "DCRt": 0,
+                        "CRt": 0,
+                    },
+                    # t=0.3: SURFTRAK ceiling-clamped (DAlt == -0.50 == SURFTRAK_DEPTH)
+                    {
+                        "TimeUS": 1_300_000,
+                        "ThI": 0.5,
+                        "ThO": 0.40,
+                        "ThH": 0.5,
+                        "DAlt": -0.50,
+                        "Alt": -0.49,
+                        "BAlt": -0.49,
+                        "DSAlt": 1.00,
+                        "SAlt": 0.80,
+                        "TAlt": -1.30,
+                        "DCRt": 0,
+                        "CRt": 0,
+                    },
+                    # t=0.4: Exited to STABILIZE (stale DSAlt=1.00 must be masked)
+                    {
+                        "TimeUS": 1_400_000,
+                        "ThI": 0.5,
+                        "ThO": 0.50,
+                        "ThH": 0.5,
+                        "DAlt": -0.50,
+                        "Alt": -0.20,
+                        "BAlt": -0.20,
+                        "DSAlt": 1.00,
+                        "SAlt": 0.40,
+                        "TAlt": -0.60,
+                        "DCRt": 10,
+                        "CRt": 10,
+                    },
+                ]
+            ),
+            "RFND": pd.DataFrame(
+                [
+                    {"TimeUS": 1_000_000, "Instance": 0, "Dist": 1.20, "Stat": 4, "Quality": 100},
+                    {"TimeUS": 1_100_000, "Instance": 0, "Dist": 1.05, "Stat": 4, "Quality": 100},
+                    {"TimeUS": 1_200_000, "Instance": 0, "Dist": 25.0, "Stat": 4, "Quality": 10},
+                    {"TimeUS": 1_300_000, "Instance": 0, "Dist": 0.80, "Stat": 4, "Quality": 100},
+                    {"TimeUS": 1_400_000, "Instance": 0, "Dist": 0.40, "Stat": 4, "Quality": 100},
+                ]
+            ),
+            "MODE": pd.DataFrame(
+                [
+                    {"TimeUS": 1_000_000, "Mode": 21},
+                    {"TimeUS": 1_400_000, "Mode": 0},
+                ]
+            ),
+            "PARM": pd.DataFrame(
+                [
+                    {"TimeUS": 900_000, "Name": "SURFTRAK_DEPTH", "Value": -50.0},
+                    {"TimeUS": 900_000, "Name": "SURFACE_DEPTH", "Value": -10.0},
+                    {"TimeUS": 900_000, "Name": "RNGFND_SQ_MIN", "Value": 90.0},
+                ]
+            ),
+            "EV": pd.DataFrame(),
+            "MSG": pd.DataFrame([{"TimeUS": 900_000, "Message": "ArduSub V4.7.3 (test)"}]),
+            "RCIN": pd.DataFrame(),
+            "ATT": pd.DataFrame(),
+        }
+
+        df_merged, meta = BIN_plot_surftrak.build_dataframe(synth_dfs)
+        assert meta["surftrak_depth_from_log"] is True
+        assert meta["surftrak_depth_m"] == pytest.approx(-0.50)
+        # Sample 2 (Quality=10 < 90) must be marked unhealthy
+        assert bool(df_merged["RFHealthy"].iloc[2]) is False
+        assert pd.isna(df_merged["SAltHealthy"].iloc[2])
+        # Samples 0 (above SURFTRAK_DEPTH) and 3 (DAlt clamped) must be flagged Constrained
+        assert list(df_merged["Constrained"]) == [True, False, False, True, False]
+        # Sample 4 (STABILIZE) must mask stale DSAlt and DAlt
+        assert pd.isna(df_merged["DSAltClean"].iloc[4])
+        assert pd.isna(df_merged["DAltActive"].iloc[4])
+
+        synth_pdf = str(tmp_path / "synth_surftrak.pdf")
+        synth_csv = str(tmp_path / "synth_surftrak.csv")
+        synth_stats = BIN_plot_surftrak.plot_surftrak(
+            synth_dfs, synth_pdf, synth_csv, False, reader_name="synth.BIN", surftrak_only=True
+        )
+        assert (tmp_path / "synth_surftrak.pdf").is_file()
+        assert (tmp_path / "synth_surftrak.csv").is_file()
+        # Only the 1 healthy unclamped active sample (RawErr = +0.05) should enter rmse_raw_m
+        assert synth_stats["rmse_raw_m"] == pytest.approx(0.05)
+        assert synth_stats["unhealthy_rf_samples"] == 1
+        # --surftrak-only CSV should only contain the 4 SURFTRAK rows
+        df_st_csv = pd.read_csv(synth_csv)
+        assert len(df_st_csv) == 4
 
     def test_mcap_to_tlog(self, tmp_path):
         import shutil

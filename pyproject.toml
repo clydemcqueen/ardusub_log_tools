@@ -53,6 +53,7 @@ mavexplorer = [
 "BIN_messages.py" = "ardusub_log_tools.BIN_messages:main"
 "BIN_param.py" = "ardusub_log_tools.BIN_param:main"
 "BIN_plot_local.py" = "ardusub_log_tools.BIN_plot_local:main"
+"BIN_plot_surftrak.py" = "ardusub_log_tools.BIN_plot_surftrak:main"
 "BIN_plot_transect.py" = "ardusub_log_tools.BIN_plot_transect:main"
 "BIN_plot_viso.py" = "ardusub_log_tools.BIN_plot_viso:main"
 "BIN_timeline.py" = "ardusub_log_tools.BIN_timeline:main"
