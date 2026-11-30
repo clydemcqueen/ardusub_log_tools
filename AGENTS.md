@@ -47,7 +47,7 @@ ardusub_log_tools/.venv/bin/pytest ardusub_log_tools
 ## Package Inventory (`src/ardusub_log_tools/`)
 
 - **Core library modules**: `util`, `dive_logs`, `file_reader`, `segment_reader`, `log_merger`, `table_types`, `geometry`
-- **DataFlash (`.BIN`) CLI tools**: `BIN_*.py` (`BIN_info.py`, `BIN_messages.py`, `BIN_timeline.py`, `BIN_param.py`, `BIN_merge.py`, `BIN_explode.py`, `BIN_plot_transect.py`, `BIN_plot_local.py`, `BIN_plot_viso.py`, `BIN_ekf_status.py`, `BIN_battery.py`, `BIN_filter.py`, `BIN_extract_files.py`, `BIN_graph_alt.py`, `BIN_gyro_bias_stats.py`, `BIN_mag_3d.py`, `BIN_mag_stats.py`, `BIN_map_maker.py`)
+- **DataFlash (`.BIN`) CLI tools**: `BIN_*.py` (`BIN_info.py`, `BIN_messages.py`, `BIN_timeline.py`, `BIN_param.py`, `BIN_merge.py`, `BIN_explode.py`, `BIN_plot_surftrak.py`, `BIN_plot_transect.py`, `BIN_plot_local.py`, `BIN_plot_viso.py`, `BIN_ekf_status.py`, `BIN_battery.py`, `BIN_filter.py`, `BIN_extract_files.py`, `BIN_graph_alt.py`, `BIN_gyro_bias_stats.py`, `BIN_mag_3d.py`, `BIN_mag_stats.py`, `BIN_map_maker.py`)
 - **Telemetry (`.tlog`) CLI tools**: `tlog_*.py`, `check_offset_stability.py`, `mission_dump.py`
 - **BlueOS (`.mcap`) CLI tools**: `mcap_*.py` (`mcap_channels.py`, `mcap_dump_logs.py`, `mcap_explode.py`, `mcap_explode_extension_logs.py`, `mcap_extract_video.py`, `mcap_map_maker.py`, `mcap_merge.py`, `mcap_plot_local.py`, `mcap_strip_video.py`, `mcap_tlog_diff.py`, `mcap_to_tlog.py`, `mcap_types.py`, `mcap_wl_ugps_acoustic_info.py`)
 - **Multi-log / cross-format CLI tools**: `dive_logs.py`, `check_rtc_time.py`, `show_types.py`, `split_by_mode.py`, `map_maker.py`, `csv_bad_time.py`, `mav_type_echo.py`
