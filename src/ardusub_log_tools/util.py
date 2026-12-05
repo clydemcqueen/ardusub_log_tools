@@ -105,10 +105,13 @@ def add_rate_field(messages: list[dict], half_n: int, max_gap: float, field_name
 
     total_time = messages[-1]["timestamp"] - messages[0]["timestamp"]
     without_gaps = total_time - total_gaps
-    print(
-        f"{field_name} summary: {len(messages)} messages in {total_time:.2f} seconds for "
-        f"{len(messages) / total_time:.2f} mps, without gaps {len(messages) / without_gaps:.2f} mps"
-    )
+    if total_time > 0.0 and without_gaps > 0.0:
+        print(
+            f"{field_name} summary: {len(messages)} messages in {total_time:.2f} seconds for "
+            f"{len(messages) / total_time:.2f} mps, without gaps {len(messages) / without_gaps:.2f} mps"
+        )
+    else:
+        print(f"{field_name} summary: {len(messages)} messages in {total_time:.2f} seconds")
 
 
 def expand_path(paths: list[str], recurse: bool, ext: str | list[str]) -> list[str]:
