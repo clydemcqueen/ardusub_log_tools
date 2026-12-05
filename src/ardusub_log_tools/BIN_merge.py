@@ -171,6 +171,10 @@ class DataflashTable:
     def append(self, row: dict):
         self._rows.append(row)
 
+    def add_rate_field(self, half_n=10, field_name="rate"):
+        util.add_rate_field(self._rows, half_n, 4.0, f"{self._msg_type}.{field_name}")
+        self._df = None
+
     def get_dataframe(self, verbose):
         if self._df is None:
             self._df = pd.DataFrame(self._rows)
@@ -509,6 +513,10 @@ class DataflashLogReader(LogMerger):
 
         print(f"{msg_count} messages")
 
+    def add_rate_field(self, half_n=10, field_name="rate"):
+        for table_name in self.tables:
+            self.tables[table_name].add_rate_field(half_n, field_name)
+
 
 def main():
     parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
@@ -520,6 +528,7 @@ def main():
     parser.add_argument("--ekf", action="store_true", help="add all EKF message types to the list of types")
     parser.add_argument("--max-msgs", type=int, default=500000, help="stop after N messages (default 500K)")
     parser.add_argument("--max-rows", type=int, default=500000, help="stop if the merge exceeds N rows (default 500K)")
+    parser.add_argument("--rate", action="store_true", help="calculate rate for each message type")
     parser.add_argument("--raw", action="store_true", help="do not drop BARO records where id==0")
     parser.add_argument("--start", type=float, default=-1.0, help="experiment: segment start")
     parser.add_argument("--stop", type=float, default=-1.0, help="experiment: segment stop")
@@ -563,6 +572,8 @@ def main():
         reader.read()
         if reader.status:
             reader.tables["STATUS"] = DataflashTableSTATUS(reader.tables, args.verbose)
+        if args.rate:
+            reader.add_rate_field()
         if args.explode:
             reader.write_msg_csv_files()
         if not args.no_merge:
