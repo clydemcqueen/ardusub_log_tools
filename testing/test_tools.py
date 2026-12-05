@@ -13,6 +13,7 @@ import pytest
 
 from ardusub_log_tools import (
     BIN_ekf_status,
+    BIN_explode,
     BIN_extract_files,
     BIN_graph_alt,
     BIN_info,
@@ -55,6 +56,40 @@ class TestTools:
         tool.write_merged_csv_file()
         if os.path.exists("testing/small2_asl_merged.csv"):
             os.remove("testing/small2_asl_merged.csv")
+
+    def test_dataflash_merge_rate(self):
+        tool = BIN_merge.DataflashLogReader(
+            "testing/small2.BIN", ["RFND", "PARM"], 10000, 10000, False, False, -1.0, -1.0
+        )
+        tool.read()
+        # Populate cached DataFrame beforehand to verify add_rate_field invalidates _df
+        assert "RFND.rate" not in tool.tables["RFND"].get_dataframe(False).columns
+
+        tool.add_rate_field()
+
+        rfnd_df = tool.tables["RFND"].get_dataframe(False)
+        assert "RFND.rate" in rfnd_df.columns
+        mid = len(rfnd_df) // 2
+        assert pytest.approx(20.0, rel=0.1) == rfnd_df["RFND.rate"].iloc[mid]
+
+        parm_df = tool.tables["PARM"].get_dataframe(False)
+        assert "PARM.rate" in parm_df.columns
+
+    def test_bin_explode_rate_cli(self, tmp_path, monkeypatch):
+        import shutil
+        import sys
+
+        import pandas as pd
+
+        bin_copy = tmp_path / "small2.BIN"
+        shutil.copy("testing/small2.BIN", bin_copy)
+        monkeypatch.setattr(sys, "argv", ["BIN_explode.py", "--rate", "--types", "RFND", str(bin_copy)])
+        BIN_explode.main()
+
+        rfnd_csv = tmp_path / "small2_asl_RFND.csv"
+        assert rfnd_csv.is_file()
+        df = pd.read_csv(rfnd_csv)
+        assert "RFND.rate" in df.columns
 
     def test_tlog_map_maker(self):
         tlog_map_maker.build_map_from_tlog(
