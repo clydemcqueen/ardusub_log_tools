@@ -2,7 +2,7 @@
 
 ## Overview
 
-`ardusub_log_tools` (`asl`) is a Python 3.12 package of log analysis tools for [ArduSub](https://www.ardusub.com/) and [BlueOS](https://blueos.cloud/docs/stable/usage/overview/) logs (`.BIN` DataFlash, `.tlog` MAVLink telemetry, and `.mcap` BlueOS recordings). It uses a standard `src/` layout so other projects (such as `seaq_logs`, `orca5_1_tests`, and environments running `MAVExplorer.py`) can install it in editable mode (`pip install -e ../ardusub_log_tools`) and immediately invoke its CLI scripts or import `ardusub_log_tools.<module>`.
+`ardusub_log_tools` (`asl`) is a Python 3.12 package of log analysis tools for [ArduSub](https://www.ardusub.com/) and [BlueOS](https://blueos.cloud/docs/stable/usage/overview/) logs (`.BIN` DataFlash, `.tlog` MAVLink telemetry, and `.mcap` BlueOS recordings). It uses a standard `src/` layout so other projects can install it in editable mode (`pip install -e ../ardusub_log_tools`) and immediately invoke its CLI scripts or import `ardusub_log_tools.<module>`.
 
 ## Python Virtual Environment (.venv)
 
