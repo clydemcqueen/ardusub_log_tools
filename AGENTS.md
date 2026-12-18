@@ -2,14 +2,14 @@
 
 ## Overview
 
-`ardusub_log_tools` (`asl`) is a Python 3.12 package of log analysis tools for [ArduSub](https://www.ardusub.com/) and [BlueOS](https://blueos.cloud/docs/stable/usage/overview/) logs (`.BIN` DataFlash, `.tlog` MAVLink telemetry, and `.mcap` BlueOS recordings). It uses a standard `src/` layout so other projects can install it in editable mode (`pip install -e ../ardusub_log_tools`) and immediately invoke its CLI scripts or import `ardusub_log_tools.<module>`.
+`ardusub_log_tools` (`asl`) is a Python 3.12 package of log analysis tools for [ArduSub](https://www.ardusub.com/) and [BlueOS](https://blueos.cloud/docs/stable/usage/overview/) logs (`.BIN` DataFlash, `.tlog` MAVLink telemetry, and `.mcap` BlueOS recordings). It uses a standard `src/` layout so other projects can install it in editable mode (`pip install -e path/to/ardusub_log_tools`) and immediately invoke its CLI scripts or import `ardusub_log_tools.<module>`.
 
 ## Python Virtual Environment (.venv)
 
-**CRITICAL RULE:** Never run bare `python3` or `python` from `host_ws`.
+**CRITICAL RULE:** Never run bare system `python3` or `python`.
 Always use the virtual environment for this project:
 ```bash
-ardusub_log_tools/.venv/bin/python <script_path>
+.venv/bin/python <script_path>
 ```
 
 Set up or refresh the environment from `ardusub_log_tools/`:
@@ -37,11 +37,11 @@ Configuration lives in [`pyproject.toml`](pyproject.toml):
 - **Pre-commit**: [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs `ruff` and `ruff-format`.
 - **CI**: [`.github/workflows/test.yml`](.github/workflows/test.yml) enforces `ruff check .`, `ruff format --check .`, and `pytest` on Python 3.12.
 
-Run locally from `host_ws`:
+Run locally from the repository root:
 ```bash
-ardusub_log_tools/.venv/bin/ruff check ardusub_log_tools
-ardusub_log_tools/.venv/bin/ruff format --check ardusub_log_tools
-ardusub_log_tools/.venv/bin/pytest ardusub_log_tools
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/pytest
 ```
 
 ## Package Inventory (`src/ardusub_log_tools/`)
