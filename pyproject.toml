@@ -47,6 +47,7 @@ mavexplorer = [
 "BIN_gyro_bias_stats.py" = "ardusub_log_tools.BIN_gyro_bias_stats:main"
 "BIN_info.py" = "ardusub_log_tools.BIN_info:main"
 "BIN_mag_3d.py" = "ardusub_log_tools.BIN_mag_3d:main"
+"BIN_mag_geometry_check.py" = "ardusub_log_tools.BIN_mag_geometry_check:main"
 "BIN_mag_stats.py" = "ardusub_log_tools.BIN_mag_stats:main"
 "BIN_map_maker.py" = "ardusub_log_tools.BIN_map_maker:main"
 "BIN_merge.py" = "ardusub_log_tools.BIN_merge:main"
