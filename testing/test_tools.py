@@ -17,6 +17,7 @@ from ardusub_log_tools import (
     BIN_extract_files,
     BIN_graph_alt,
     BIN_info,
+    BIN_map_maker,
     BIN_merge,
     BIN_param,
     BIN_plot_local,
@@ -111,6 +112,217 @@ class TestTools:
 
     def test_nmea_map_maker(self):
         map_maker.build_map_from_txt("testing/nmea_log.txt", "testing/nmea_log.html", False, [None, None], 18)
+
+    def test_map_maker_tiles(self, tmp_path):
+        outfile = tmp_path / "tiles_map.html"
+        map_maker.MapMaker.build_map_from_txt(
+            [(47.6062, -122.3321), (47.6070, -122.3330)],
+            str(outfile),
+            False,
+            [None, None],
+            18,
+        )
+        content = outfile.read_text(encoding="utf-8")
+        assert "tile.openstreetmap.org" not in content
+        assert "basemaps.cartocdn.com" not in content
+        assert "L.control.layers" not in content
+        assert "arcgisonline.com" in content
+        assert '"maxNativeZoom": 19' in content
+
+    def test_bin_map_maker_is_valid_coord(self):
+        assert not BIN_map_maker._is_valid_coord(None, -122.0)
+        assert not BIN_map_maker._is_valid_coord(48.0, None)
+        assert not BIN_map_maker._is_valid_coord(float("nan"), -122.0)
+        assert not BIN_map_maker._is_valid_coord(48.0, float("nan"))
+        assert not BIN_map_maker._is_valid_coord(0.0, 0.0)
+        assert not BIN_map_maker._is_valid_coord(0.0, -122.0)
+        assert not BIN_map_maker._is_valid_coord(48.0, 0.0)
+        assert not BIN_map_maker._is_valid_coord(0.005, -0.005)
+        assert not BIN_map_maker._is_valid_coord(91.0, 0.0)
+        assert not BIN_map_maker._is_valid_coord(0.0, 181.0)
+        assert BIN_map_maker._is_valid_coord(48.078, -122.887)
+        assert BIN_map_maker._is_valid_coord(47.63, -122.40)
+
+    def test_bin_map_maker_compute_labels(self):
+        assert BIN_map_maker._compute_labels([]) == []
+        assert BIN_map_maker._compute_labels(["./dive1/a.BIN", "./dive2/b.BIN"]) == ["dive1/a.BIN", "dive2/b.BIN"]
+        assert BIN_map_maker._compute_labels(["logs/a.BIN", "logs/b.BIN"]) == ["a.BIN", "b.BIN"]
+        assert BIN_map_maker._compute_labels(["dir/a.BIN"]) == ["a.BIN"]
+        assert BIN_map_maker._compute_labels(["/abs/dive1/a.BIN", "rel/dive2/b.BIN"]) == [
+            "/abs/dive1/a.BIN",
+            "rel/dive2/b.BIN",
+        ]
+
+    def test_bin_map_maker_combine(self, tmp_path):
+        class FakeMsg:
+            def __init__(self, msg_type, data):
+                self._type = msg_type
+                self._data = data
+
+            def get_type(self):
+                return self._type
+
+            def to_dict(self):
+                return self._data
+
+        class FakeReader:
+            def __init__(self, name, msgs):
+                self.name = name
+                self._msgs = msgs
+
+            def __iter__(self):
+                return iter(self._msgs)
+
+        readers = [
+            FakeReader(
+                "./logs/dive1/00000001.BIN",
+                [
+                    FakeMsg("POS", {"Lat": 0.0, "Lng": 0.0}),
+                    FakeMsg("POS", {"Lat": 0.002, "Lng": -0.002}),
+                    FakeMsg("POS", {"Lat": float("nan"), "Lng": -122.0}),
+                    FakeMsg("POS", {"Lat": 48.0780, "Lng": -122.8870}),
+                    FakeMsg("POS", {"Lat": 48.0781, "Lng": -122.8871}),
+                ],
+            ),
+            FakeReader(
+                "./logs/dive2/00000002.BIN",
+                [
+                    FakeMsg("POS", {"Lat": 48.0782, "Lng": -122.8872}),
+                    FakeMsg("POS", {"Lat": 48.0783, "Lng": -122.8873}),
+                ],
+            ),
+            FakeReader(
+                "./logs/sim/00000003.BIN",
+                [
+                    FakeMsg("POS", {"Lat": 47.6302, "Lng": -122.3982}),
+                ],
+            ),
+            FakeReader("./logs/empty/00000004.BIN", []),
+        ]
+
+        outfile = tmp_path / "combined_asl_map.html"
+        BIN_map_maker.build_combined_map_from_BINs(readers, str(outfile), False, [None, None], 18, 100.0, ["POS"])
+        assert outfile.is_file()
+        content = outfile.read_text(encoding="utf-8")
+
+        # Median center should stay on the dive cluster (~48.078, -122.887), not pulled toward sim (~47.63)
+        import re
+
+        m = re.search(r"center:\s*\[([0-9.\-]+),\s*([0-9.\-]+)\]", content)
+        assert m is not None
+        center_lat, center_lon = float(m.group(1)), float(m.group(2))
+        assert abs(center_lat - 48.0781) < 0.001
+        assert abs(center_lon - (-122.8871)) < 0.001
+
+        assert "dive1/00000001.BIN" in content
+        assert "dive2/00000002.BIN" in content
+        assert "sim/00000003.BIN" in content
+        assert "empty/00000004.BIN" not in content
+        assert BIN_map_maker.COMBINE_COLORS[0] in content
+        assert BIN_map_maker.COMBINE_COLORS[1] in content
+        assert BIN_map_maker.COMBINE_COLORS[2] in content
+        assert '"weight": 2' in content
+        assert '"collapsed": false' in content
+        assert "L.control.layers" in content
+        assert "bindTooltip" in content
+        # Esri base layer has control=False, so base_layers should be empty
+        assert "base_layers : {\n                }" in content
+
+    def test_bin_map_maker_combine_gps_and_pos(self, tmp_path):
+        class FakeMsg:
+            def __init__(self, msg_type, data):
+                self._type = msg_type
+                self._data = data
+
+            def get_type(self):
+                return self._type
+
+            def to_dict(self):
+                return self._data
+
+        class FakeReader:
+            def __init__(self, name, msgs):
+                self.name = name
+                self._msgs = msgs
+
+            def __iter__(self):
+                return iter(self._msgs)
+
+        readers = [
+            FakeReader(
+                "./dive1/00000001.BIN",
+                [
+                    FakeMsg("GPS", {"Lat": 48.0780, "Lng": -122.8870, "HDop": 1.0}),
+                    FakeMsg("POS", {"Lat": 48.0781, "Lng": -122.8871}),
+                ],
+            )
+        ]
+        outfile = tmp_path / "combined_gps_pos.html"
+        BIN_map_maker.build_combined_map_from_BINs(
+            readers, str(outfile), False, [None, None], 18, 100.0, ["GPS", "POS"]
+        )
+        content = outfile.read_text(encoding="utf-8")
+        assert '"dashArray": "4, 4"' in content
+        assert '"opacity": 0.6' in content
+        assert "00000001.BIN (GPS)" in content
+        assert "00000001.BIN (POS)" in content
+
+    def test_bin_map_maker_cli_combine_conflicts(self, monkeypatch):
+        import sys
+
+        monkeypatch.setattr(sys, "argv", ["BIN_map_maker.py", "--combine", "--all", "."])
+        with pytest.raises(SystemExit) as exc:
+            BIN_map_maker.main()
+        assert exc.value.code != 0
+
+    def test_bin_map_maker_cli_combine_writes_cwd(self, monkeypatch, tmp_path):
+        import sys
+
+        class FakeMsg:
+            def __init__(self, msg_type, data):
+                self._type = msg_type
+                self._data = data
+
+            def get_type(self):
+                return self._type
+
+            def to_dict(self):
+                return self._data
+
+        class FakeReader:
+            def __init__(self, name, msgs):
+                self.name = name
+                self._msgs = msgs
+
+            def __iter__(self):
+                return iter(self._msgs)
+
+        fake_readers = [
+            FakeReader(
+                str(tmp_path / "dive1" / "00000001.BIN"),
+                [FakeMsg("POS", {"Lat": 48.078, "Lng": -122.887})],
+            ),
+            FakeReader(
+                str(tmp_path / "dive2" / "00000002.BIN"),
+                [FakeMsg("POS", {"Lat": 48.079, "Lng": -122.888})],
+            ),
+        ]
+
+        captured_types = {}
+
+        def fake_choose(args, types, ext):
+            captured_types["types"] = types
+            captured_types["ext"] = ext
+            return fake_readers
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(BIN_map_maker, "choose_reader_list", fake_choose)
+        monkeypatch.setattr(sys, "argv", ["BIN_map_maker.py", "--combine", "-r", "."])
+        BIN_map_maker.main()
+
+        assert captured_types == {"types": ["POS"], "ext": ".BIN"}
+        assert (tmp_path / "combined_asl_map.html").is_file()
+        assert not (tmp_path / "dive1" / "combined_asl_map.html").exists()
 
     def test_tlog_plot_local(self):
         tlog_plot_local.plot_local_position(
