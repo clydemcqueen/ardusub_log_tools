@@ -44,9 +44,28 @@ class MapMaker:
         self.zoom = zoom
 
     def _build_empty_map(self):
-        self.m = folium.Map(location=self.center, zoom_start=self.zoom, max_zoom=24)
+        self.m = folium.Map(location=self.center, zoom_start=self.zoom, max_zoom=24, tiles=None)
+        folium.TileLayer(
+            "Esri.WorldImagery",
+            name="Esri Satellite",
+            max_zoom=24,
+            max_native_zoom=19,
+            control=False,
+        ).add_to(self.m)
 
-    def add_df(self, df, lat_col, lon_col, color, marker_function=None):
+    def add_df(
+        self,
+        df,
+        lat_col,
+        lon_col,
+        color,
+        marker_function=None,
+        weight=1,
+        opacity=1.0,
+        dash_array=None,
+        tooltip=None,
+        layer=None,
+    ):
         if self.m is None:
             if self.center[0] is None:
                 self.center[0] = df[lat_col].mean()
@@ -58,14 +77,23 @@ class MapMaker:
             print(df.head())
             print(len(df))
 
+        target = layer if layer is not None else self.m
+
         # smooth_factor=1 (default) seems to mean "do not remove points", which is what we want
-        folium.PolyLine(df[[lat_col, lon_col]].values, color=color, weight=1).add_to(self.m)
+        folium.PolyLine(
+            df[[lat_col, lon_col]].values,
+            color=color,
+            weight=weight,
+            opacity=opacity,
+            dash_array=dash_array,
+            tooltip=tooltip,
+        ).add_to(target)
 
         if marker_function is not None:
             for index, row in df.iterrows():
                 marker = marker_function(row)
                 if marker is not None:
-                    marker.add_to(self.m)
+                    marker.add_to(target)
 
     def add_table(self, table, lat_col, lon_col, color):
         self.add_df(table.get_dataframe(self.verbose), lat_col, lon_col, color)
