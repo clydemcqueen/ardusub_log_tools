@@ -46,12 +46,14 @@ Run tests, linting, and formatting checks:
 
 ## File globbing and recursion
 
-Many tools support file globbing and recursion on Linux.
+Many tools accept files, directories and wildcard patterns on Linux and Windows.
+Quote a pattern to let the tool expand it. Use `--recurse` to search subdirectories.
 
 Examples:
 ~~~
 tool.py --help
 tool.py *.tlog
+BIN_info.py "dive logs/*.BIN"
 tool.py --recurse directory
 tool.py --recurse .
 ~~~

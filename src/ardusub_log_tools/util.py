@@ -115,26 +115,30 @@ def add_rate_field(messages: list[dict], half_n: int, max_gap: float, field_name
 
 
 def expand_path(paths: list[str], recurse: bool, ext: str | list[str]) -> list[str]:
-    """Given a list of paths, return a sorted list of files. Use file globbing to handle -r."""
+    """Expand files, directories and shell patterns into a sorted list of matching files."""
     files = set()
 
     if isinstance(ext, str):
         ext = [ext]
 
-    for path in paths:
-        if os.path.isfile(path):
-            _, file_ext = os.path.splitext(os.path.basename(path))
-            if file_ext in ext:
-                files.add(path)
-        else:
-            if recurse:
+    extensions = {os.path.normcase(e) for e in ext}
+    for arg in paths:
+        # Windows shells can pass wildcards through unchanged. Prefer existing
+        # literal paths so names containing brackets still work.
+        matches = [arg] if os.path.exists(arg) else glob.iglob(arg, recursive=recurse)
+        for path in matches:
+            if os.path.isfile(path):
+                if os.path.normcase(os.path.splitext(path)[1]) in extensions:
+                    files.add(path)
+            elif os.path.isdir(path):
+                directory = glob.escape(path)
+                if recurse:
+                    directory = os.path.join(directory, "**")
                 for e in ext:
-                    files.update(glob.glob(os.path.join(path, "**", f"*{e}"), recursive=True))
-            else:
-                for e in ext:
-                    files.update(glob.glob(os.path.join(path, f"*{e}")))
+                    pattern = os.path.join(directory, f"*{e}")
+                    files.update(p for p in glob.iglob(pattern, recursive=recurse) if os.path.isfile(p))
 
-    return sorted(list(files))
+    return sorted(files)
 
 
 def filter_blueos_tlog_paths(paths: list[str]) -> list[str]:

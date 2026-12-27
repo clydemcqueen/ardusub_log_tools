@@ -2,6 +2,32 @@ from ardusub_log_tools import util
 
 
 class TestUtil:
+    def test_expand_path_unexpanded_patterns(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        for name in ["02.BIN", "01.BIN", "01.tlog", "other.txt"]:
+            (tmp_path / name).touch()
+
+        assert util.expand_path(["*.BIN"], False, ".BIN") == ["01.BIN", "02.BIN"]
+        paths = ["01.BIN", "0?.*", "*.tlog", "missing*.BIN"]
+        assert util.expand_path(paths, False, [".BIN", ".tlog"]) == ["01.BIN", "01.tlog", "02.BIN"]
+
+    def test_expand_path_pattern_and_recursive_directory(self, tmp_path):
+        nested = tmp_path / "dive 1" / "logs"
+        nested.mkdir(parents=True)
+        log = nested / "01.BIN"
+        log.touch()
+
+        assert util.expand_path([str(tmp_path / "dive *" / "logs" / "*.BIN")], False, ".BIN") == [str(log)]
+        assert util.expand_path([str(tmp_path / "dive *")], False, ".BIN") == []
+        assert util.expand_path([str(tmp_path / "dive *")], True, ".BIN") == [str(log)]
+
+    def test_expand_path_preserves_literal_brackets(self, tmp_path):
+        for name in ["dive[1]", "dive1"]:
+            (tmp_path / name).mkdir()
+            (tmp_path / name / "log.BIN").touch()
+        directory = tmp_path / "dive[1]"
+        assert util.expand_path([str(directory)], False, ".BIN") == [str(directory / "log.BIN")]
+
     def test_filter_blueos_tlog_paths(self):
         paths = [
             "2025_09_26_sj/Lutris_ardupilot_logs_pt1/00093-2025-09-26_17-29-52.tlog",
