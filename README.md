@@ -161,7 +161,7 @@ tlog_plot_local.py $SEGMENTS *.tlog
 * [tlog_map_maker.py](src/ardusub_log_tools/tlog_map_maker.py) - Read tlog files and build Leaflet (interactive HTML) maps from GPS coordinates.
 * [tlog_merge.py](src/ardusub_log_tools/tlog_merge.py) - Read MAVLink messages from a tlog file (telemetry log) and merge the messages into a single, wide csv file.
 * [tlog_messages.py](src/ardusub_log_tools/tlog_messages.py) - Read MAVLink messages from a tlog file (telemetry log) and write STATUSTEXT messages.
-* [tlog_param.py](src/ardusub_log_tools/tlog_param.py) - Read MAVLink PARAM_VALUE messages from a tlog file (telemetry log), reconstruct the parameter state of a vehicle, and write them to a params file.
+* [tlog_param.py](src/ardusub_log_tools/tlog_param.py) - Read MAVLink PARAM_VALUE messages from a tlog file (telemetry log), reconstruct the parameter state of a vehicle, and write them to a params file (or a MAVProxy-compatible `*.parm` file with `--mavproxy`).
 * [tlog_plot_local.py](src/ardusub_log_tools/tlog_plot_local.py) - Look for LOCAL_POSITION_NED and VISION_POSITION_DELTA messages in tlog files, plot x and y, and write PDF files.
 * [tlog_scan.py](src/ardusub_log_tools/tlog_scan.py) - Read MAVLink messages from a tlog file (telemetry log) and report on any pymavlink crashes.
 * [tlog_segment.py](src/ardusub_log_tools/tlog_segment.py) - Read MAVLink messages from one or more tlog files (telemetry logs), stitch them together in time order, then extract segments.

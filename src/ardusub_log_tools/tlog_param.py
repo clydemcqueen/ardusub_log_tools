@@ -2,7 +2,7 @@
 
 """
 Read MAVLink PARAM_VALUE messages from a tlog file (telemetry log), reconstruct the parameter state of a vehicle, and
-write the parameters to a QGC-compatible params file.
+write the parameters to a QGC-compatible params file or a MAVProxy-compatible parm file.
 
 NOTE: this tool worked pretty well when we were using QGC-generated tlog files, but the BlueOS-generated mcap and tlog
 do not contain a full list of parameters, and so we can't use them. Switch to BIN_param.py.
@@ -232,6 +232,19 @@ class TelemetryLogParam:
 
         f.close()
 
+    def write_parm_file(self, outfile: str):
+        """
+        Write a MAVProxy-compatible *.parm file with "{name} {value}" lines.
+        """
+        if not len(self.params):
+            print("Nothing to write")
+            return
+
+        print(f"Writing {outfile}")
+        with open(outfile, "w", encoding="utf-8") as f:
+            for _, param in sorted(self.params.items()):
+                f.write(f"{param.id} {param.value_str()}\n")
+
 
 def print_changes(previous_file: TelemetryLogParam, current_file: TelemetryLogParam):
     """
@@ -258,7 +271,15 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("-r", "--recurse", help="enter directories looking for tlog files", action="store_true")
     parser.add_argument(
-        "-c", "--changes", help="only show changes across files, do not write *.params files", action="store_true"
+        "-c",
+        "--changes",
+        help="only show changes across files, do not write *.params or *.parm files",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--mavproxy",
+        help="write MAVProxy-compatible *.parm files instead of QGC *.params files",
+        action="store_true",
     )
     parser.add_argument(
         "--blueos", help="only process BlueOS-generated tlog files (based on name pattern)", action="store_true"
@@ -306,6 +327,8 @@ def main():
             if previous_file is not None:
                 print_changes(previous_file, current_file)
             previous_file = current_file
+        elif args.mavproxy:
+            current_file.write_parm_file(util.get_outfile_name(infile, suffix="_params", ext=".parm"))
         else:
             current_file.write_params_file(util.get_outfile_name(infile, suffix="_params", ext=".params"))
 

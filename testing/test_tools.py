@@ -456,6 +456,56 @@ class TestTools:
         tool = tlog_param.TelemetryLogParam("testing/small.tlog", True)
         tool.write_params_file("testing/small.params")
 
+    def test_tlog_param_mavproxy_parm(self, tmp_path):
+        from pymavlink import mavparm
+
+        tool = tlog_param.TelemetryLogParam("testing/small.tlog", False)
+        outfile = tmp_path / "small.parm"
+        tool.write_parm_file(str(outfile))
+
+        lines = outfile.read_text(encoding="utf-8").splitlines()
+        assert len(lines) == len(tool.params)
+        for line in lines:
+            parts = line.split(" ")
+            assert len(parts) == 2
+            name, value_str = parts
+            assert name in tool.params
+            param = tool.params[name]
+            assert value_str == param.value_str()
+            if param.is_int():
+                assert int(value_str) == int(param.value)
+            else:
+                assert float(value_str) == pytest.approx(param.value, rel=1e-6)
+
+        loaded = mavparm.MAVParmDict()
+        loaded.load(str(outfile), use_excludes=False)
+        assert len(loaded) == len(tool.params)
+        assert loaded["ACRO_TRAINER"] == 2
+        assert loaded["ACRO_EXPO"] == pytest.approx(0.3, rel=1e-6)
+        assert loaded["EK3_MAGB_P_NSE"] == pytest.approx(1e-4, rel=1e-6)
+
+        empty_tool = tlog_param.TelemetryLogParam("testing/small.tlog", False, params=["NO_SUCH_PARAM"])
+        empty_out = tmp_path / "empty.parm"
+        empty_tool.write_parm_file(str(empty_out))
+        assert not empty_out.exists()
+
+    def test_tlog_param_mavproxy_cli(self, monkeypatch, tmp_path):
+        import shutil
+        import sys
+
+        tlog_copy = tmp_path / "sample.tlog"
+        shutil.copy("testing/small.tlog", tlog_copy)
+
+        monkeypatch.setattr(sys, "argv", ["tlog_param.py", "--mavproxy", str(tlog_copy)])
+        tlog_param.main()
+
+        parm_file = tmp_path / "sample_asl_params.parm"
+        assert parm_file.is_file()
+        assert not (tmp_path / "sample_asl_params.params").exists()
+        lines = parm_file.read_text(encoding="utf-8").splitlines()
+        assert "ACRO_TRAINER 2" in lines
+        assert "ACRO_EXPO 0.3" in lines
+
     def test_bin_param(self):
         from pymavlink import mavutil
 
